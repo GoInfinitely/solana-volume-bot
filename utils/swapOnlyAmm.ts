@@ -26,22 +26,8 @@ import {
   VersionedTransaction
 } from '@solana/web3.js';
 
-
-// import {
-//   connection,
-//   DEFAULT_TOKEN,
-//   makeTxVersion,
-//   wallet
-// } from '../config';
-// import {
-//   buildAndSendTx,
-//   getWalletTokenAccount,
-// } from './util';
-import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddress, getMint, getTokenMetadata } from '@solana/spl-token';
-import { RAYDIUM_LIQUIDITY_PROGRAM_ID_V4 } from './original_file/liquidity';
-import { logger } from './utils';
-import { bundle } from './executor/jito';
-import { POOL_ID } from './constants';
+import { TOKEN_PROGRAM_ID, getMint } from '@solana/spl-token';
+import { logger } from '.';
 
 type WalletTokenAccounts = Awaited<ReturnType<typeof getWalletTokenAccount>>
 type TestTxInputInfo = {
@@ -93,8 +79,8 @@ async function swapOnlyAmm(connection: Connection, input: TestTxInputInfo) {
     fixedSide: 'in',
     makeTxVersion: TxVersion.V0,
     computeBudgetConfig: {
-      microLamports: 50_000,
-      units: 200_000
+      microLamports: 1_000_000,
+      units: 500_000
     }
   })
 
@@ -105,54 +91,16 @@ async function swapOnlyAmm(connection: Connection, input: TestTxInputInfo) {
 export async function getBuyTx(solanaConnection: Connection, wallet: Keypair, baseMint: PublicKey, quoteMint: PublicKey, amount: number, targetPool: string) {
 
   const baseInfo = await getMint(solanaConnection, baseMint)
-  if(baseInfo == null){
+  if (baseInfo == null) {
     logger.error(`Error in getting token decimals`)
     return null
   }
-  // const baseTokenAccount = await getAssociatedTokenAddress(baseMint, wallet.publicKey)
-  // const baseInfo = await solanaConnection.getTokenAccountBalance(baseTokenAccount)
-  // if (baseInfo == null || !baseInfo.value.decimals) {
-  //   logger.error(`Base token incorrect`)
-  //   return
-  // }
+
   const baseDecimal = baseInfo.decimals
 
   const baseToken = new Token(TOKEN_PROGRAM_ID, baseMint, baseDecimal)
   const quoteToken = new Token(TOKEN_PROGRAM_ID, quoteMint, 9)
 
-  // const accounts = await solanaConnection.getProgramAccounts(RAYDIUM_LIQUIDITY_PROGRAM_ID_V4, {
-  //   commitment: "confirmed",
-  //   filters: [
-  //     { dataSize: LIQUIDITY_STATE_LAYOUT_V4.span },
-  //     {
-  //       memcmp: {
-  //         offset: LIQUIDITY_STATE_LAYOUT_V4.offsetOf("baseMint"),
-  //         bytes: baseToken.mint.toBase58(),
-  //       },
-  //     },
-  //     {
-  //       memcmp: {
-  //         offset: LIQUIDITY_STATE_LAYOUT_V4.offsetOf("quoteMint"),
-  //         bytes: quoteToken.mint.toBase58(),
-  //       },
-  //     },
-  //   ],
-  // });
-
-  // if (accounts.length == 0) {
-  //   logger.error("No pool exists")
-  //   return null
-  // }
-
-  // let targetPool
-  // if (POOL_ID == "null") {
-  //   targetPool = accounts[0].pubkey.toBase58()
-  // } else {
-  //   if (!accounts.map(acc => acc.pubkey.toBase58()).includes(POOL_ID))
-  //     return null
-  //   targetPool = POOL_ID
-  // }
-  // const baseTokenAmount = new TokenAmount(baseToken, amount)
   const quoteTokenAmount = new TokenAmount(quoteToken, Math.round(amount * 10 ** 9))
   const slippage = new Percent(100, 100)
   const walletTokenAccounts = await getWalletTokenAccount(solanaConnection, wallet.publicKey)
